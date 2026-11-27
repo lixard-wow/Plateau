@@ -9,6 +9,8 @@ local UnitThreatSituation = UnitThreatSituation
 local ZeroToOne = CurveConstants.ZeroToOne
 local UnitColors = ns.UnitColors
 local UnitIsRelatedToActiveQuest = C_QuestLog and C_QuestLog.UnitIsRelatedToActiveQuest
+local FOREVER = ns.flavor == "forever"
+local THREAT_TICK = 0.2
 
 local targetColor, focusColor
 local targetTexture, focusTexture
@@ -162,6 +164,7 @@ end
 function Health:Enable(plate, unit)
     plate.health:Show()
     plate.health.border:Show()
+    plate.threatTick = nil
     self:UpdateMobType(plate, unit)
     ns.Scaling:Apply(plate)
     self:UpdateColor(plate, unit)
@@ -203,7 +206,8 @@ function Health:OnOtherEvent(plate, event, unit)
         local status = UnitThreatSituation("player", unit)
         if not issecretvalue(status) then
             local seen = status == nil and false or status
-            if plate.threatSeen == seen then return end
+            ns.Debug("threat event", event, unit, status, plate.threatSeen == seen and "same" or "changed")
+            if not FOREVER and plate.threatSeen == seen then return end
             self:UpdateColor(plate, unit)
             plate.threatSeen = seen
             return
@@ -341,6 +345,38 @@ function Health:Preview(plate, state)
     if threat and colors.threatDisplay ~= "bar" then
         bar.border:SetColor(threat[1], threat[2], threat[3], threat[4])
     end
+end
+
+local threatTicker
+
+local function TickPlate(plate)
+    local unit = plate.unit
+    if not unit or plate.isFriendly or not ns.Runs(Health, plate) then return end
+    local color = UnitColors:ThreatFor(plate, unit)
+    if color == plate.threatTick then return end
+    plate.threatTick = color
+    ns.Debug("threat tick repaint", unit)
+    Health:UpdateColor(plate, unit)
+end
+
+local function ThreatTick()
+    if ns.disabled then return end
+    ns.Driver:ForEachActive(TickPlate)
+end
+
+if FOREVER then
+    local combatWatcher = CreateFrame("Frame")
+    combatWatcher:RegisterEvent("PLAYER_REGEN_DISABLED")
+    combatWatcher:RegisterEvent("PLAYER_REGEN_ENABLED")
+    combatWatcher:SetScript("OnEvent", function(_, event)
+        if threatTicker then
+            threatTicker:Cancel()
+            threatTicker = nil
+        end
+        if event == "PLAYER_REGEN_DISABLED" and not ns.disabled then
+            threatTicker = C_Timer.NewTicker(THREAT_TICK, ThreatTick)
+        end
+    end)
 end
 
 ns.Driver:RegisterElement(Health)

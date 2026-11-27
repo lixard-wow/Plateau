@@ -24,10 +24,11 @@ end
 
 local function check(c, m) print((c and "PASS " or "FAIL ") .. m) end
 
-local function MobTypeWith(classification, powerType)
+local function MobTypeWith(classification, powerType, flavor, level)
     function UnitClassification() return classification end
     function UnitPowerType() return powerType end
-    local ns = {}
+    function UnitEffectiveLevel(unit) return unit == "player" and 1 or (level or 1) end
+    local ns = { flavor = flavor }
     assert(loadfile("Plateau/Core/Locale.lua"))("Plateau", ns)
     C_EventUtils = C_EventUtils or { IsEventValid = function() return true end }
     assert(loadfile("Plateau/Core/Zone.lua"))("Plateau", ns)
@@ -56,4 +57,19 @@ do
     local result, flags = MobTypeWith("minus", 0)
     check(result == "trivial", "a minus-classified enemy classifies as trivial even if it also uses mana")
     check(flags.trivial == true, "flags.trivial is true for an explicitly minus-classified enemy too")
+end
+
+do
+    local result, flags = MobTypeWith("normal", 1, "forever")
+    check(result == nil, "Forever open world: an ordinary enemy gets no enemy type, so its reaction color shows")
+    check(flags.trivial == false, "Forever open world: an ordinary enemy is not flagged trivial")
+end
+do
+    local result, flags = MobTypeWith("elite", 1, "forever", 4)
+    check(result == "elite", "Forever open world: a higher-level elite is a plain elite")
+    check(flags.higher == false and flags.lieutenant == false, "Forever open world: no higher-level or lieutenant flags")
+end
+do
+    local result = MobTypeWith("elite", 1, nil, 4)
+    check(result == "lieutenant", "retail: a higher-level elite is still a lieutenant")
 end

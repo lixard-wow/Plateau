@@ -17,6 +17,7 @@ local UnitGroupRolesAssigned, GetPartyAssignment = UnitGroupRolesAssigned, GetPa
 local UnitInParty, UnitInRaid, pcall = UnitInParty, UnitInRaid, pcall
 
 local MANA = Enum.PowerType.Mana
+local FOREVER = ns.flavor == "forever"
 
 local UnitColors = CreateFrame("Frame")
 ns.UnitColors = UnitColors
@@ -77,8 +78,9 @@ function UnitColors:MobType(unit, flags)
     local skull, above, twoAbove = Levels(unit)
     local bossByLevel = elite and inInstance and (skull or (not inRaid and twoAbove))
     flags.boss = UnitIsBossMob(unit) == true or classification == "worldboss" or bossByLevel or IsBossUnit(unit)
-    flags.lieutenant = (UnitIsLieutenant and UnitIsLieutenant(unit) == true and above) or (elite and twoAbove)
-    flags.higher = elite and above
+    local openWorld = FOREVER and not inInstance
+    flags.lieutenant = not openWorld and ((UnitIsLieutenant and UnitIsLieutenant(unit) == true and above) or (elite and twoAbove))
+    flags.higher = not openWorld and elite and above
     flags.trivial = classification == "minus" or classification == "trivial"
     flags.caster = not issecretvalue(powerType) and powerType == MANA
     flags.elite = elite
@@ -86,6 +88,9 @@ function UnitColors:MobType(unit, flags)
         if flags[ORDER[i]] then
             return ORDER[i]
         end
+    end
+    if openWorld then
+        return nil
     end
     flags.trivial = true
     return "trivial"
@@ -308,6 +313,14 @@ function UnitColors:ClassColor(cfg, unit, soft)
     if color then
         return color.r, color.g, color.b, 1, soft
     end
+end
+
+function UnitColors:ThreatFor(plate, unit)
+    local cfg = cfgs[plate.state]
+    if not cfg or not cfg.threat or plate.isFriendly then return false end
+    local fighting = UnitAffectingCombat(unit)
+    if issecretvalue(fighting) or not fighting then return false end
+    return ThreatColor(cfg, unit) or false
 end
 
 function UnitColors:IsTank()
