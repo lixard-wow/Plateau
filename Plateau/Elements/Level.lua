@@ -7,6 +7,8 @@ local UnitEffectiveLevel = UnitEffectiveLevel
 local UnitLevel = UnitLevel
 local UnitClassification = UnitClassification
 local GetCreatureDifficultyColor = GetCreatureDifficultyColor
+local UnitCanAttack = UnitCanAttack
+local FOREVER = ns.flavor == "forever"
 
 local ELITE = { elite = true, rareelite = true, worldboss = true }
 local RARE = { rare = true, rareelite = true }
@@ -29,7 +31,8 @@ end
 
 local Level = {
     key = "level",
-    events = { "UNIT_LEVEL", "UNIT_CLASSIFICATION_CHANGED" },
+    events = FOREVER and { "UNIT_LEVEL", "UNIT_CLASSIFICATION_CHANGED", "UNIT_FACTION", "UNIT_FLAGS" }
+        or { "UNIT_LEVEL", "UNIT_CLASSIFICATION_CHANGED" },
 }
 ns.Elements = ns.Elements or {}
 ns.Elements.Level = Level
@@ -69,32 +72,40 @@ function Level:Disable(plate)
     plate.level:Hide()
 end
 
+local function Attackable(unit)
+    if not FOREVER or not UnitCanAttack then return true end
+    local ok, can = pcall(UnitCanAttack, "player", unit)
+    if not ok or issecretvalue(can) then return true end
+    return can == true
+end
+
 function Level:Update(plate, unit)
-    self:Render(plate, UnitEffectiveLevel(unit), UnitClassification(unit))
+    self:Render(plate, UnitEffectiveLevel(unit), UnitClassification(unit), Attackable(unit))
 end
 
 function Level:Preview(plate, state)
     self:Render(plate, UnitLevel("player") + state.levelOffset, state.classification)
 end
 
-function Level:Render(plate, level, classification)
+function Level:Render(plate, level, classification, attackable)
     local text = plate.level
     if issecretvalue(level) then
         plate.levelValue = nil
         text:Hide()
         return
     end
+    if attackable == nil then attackable = true end
     local s = settings[plate.state]
     local playerLevel = UnitLevel("player")
     local friendlyEnabled = plate.state ~= "friendly" or ns.DB.views.enemy.friendly.levelEnabled ~= false
     if plate.levelValue == level and plate.levelClass == classification and plate.levelPlayerLevel == playerLevel
         and plate.levelVersion == s.version and plate.levelSettings == s and plate.levelInstance == inInstance
-        and plate.levelFriendlyEnabled == friendlyEnabled then
+        and plate.levelFriendlyEnabled == friendlyEnabled and plate.levelAttackable == attackable then
         return
     end
     plate.levelValue, plate.levelClass, plate.levelPlayerLevel = level, classification, playerLevel
     plate.levelVersion, plate.levelSettings, plate.levelInstance = s.version, s, inInstance
-    plate.levelFriendlyEnabled = friendlyEnabled
+    plate.levelFriendlyEnabled, plate.levelAttackable = friendlyEnabled, attackable
 
     if not friendlyEnabled or (s.hideInInstances and inInstance) then
         text:Hide()
@@ -126,7 +137,10 @@ function Level:Render(plate, level, classification)
     local plus = s.showElitePlus and ELITE[classification] and "+" or ""
     text:SetFormattedText("%d%s%s", level, rare, plus)
 
-    if s.colorByDifficulty and GetCreatureDifficultyColor then
+    if s.colorByDifficulty and not attackable and UNIT_LEVEL_NON_ATTACKABLE then
+        local color = UNIT_LEVEL_NON_ATTACKABLE
+        text:SetTextColor(color.r, color.g, color.b)
+    elseif s.colorByDifficulty and GetCreatureDifficultyColor then
         local color = GetCreatureDifficultyColor(level)
         text:SetTextColor(color.r, color.g, color.b)
     else
