@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.7
+
+### Changed
+- Forever: open-world mobs use reaction colors, and threat colors refresh faster.
+- Forever: the level of an NPC you can't attack shows in gold.
+
 ## 0.1.6
 
 ### New
