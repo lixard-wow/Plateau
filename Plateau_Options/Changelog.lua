@@ -2,6 +2,18 @@ local _, ns = ...
 
 ns.changelog = {
     {
+        version = "0.1.7",
+        sections = {
+            {
+                title = "Changed",
+                items = {
+                    "Forever: open-world mobs use reaction colors, and threat colors refresh faster.",
+                    "Forever: the level of an NPC you can't attack shows in gold.",
+                },
+            },
+        },
+    },
+    {
         version = "0.1.6",
         sections = {
             {
