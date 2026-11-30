@@ -36,6 +36,21 @@ jobs:
       - name: Remove test-only libraries before packaging
         run: rm -rf Plateau/Libs/LibDeflate
 
+      - name: Keep only the newest changelog entries for the release notes
+        run: |
+          python3 - <<'PY'
+          import re
+          text = open("CHANGELOG.md", encoding="utf-8").read()
+          parts = re.split(r"(?m)^(?=## )", text)
+          head, sections = parts[0], parts[1:]
+          keep = []
+          for section in sections:
+              if len(keep) >= 40 or sum(map(len, keep)) + len(section) > 60000:
+                  break
+              keep.append(section)
+          open("CHANGELOG.md", "w", encoding="utf-8").write(head + "".join(keep))
+          PY
+
       - uses: BigWigsMods/packager@v2
         env:
           CF_API_KEY: ${{ secrets.CF_API_KEY }}
