@@ -6,6 +6,8 @@ local UnitHealthMissing = UnitHealthMissing
 local UnitHealthPercent = UnitHealthPercent
 local AbbreviateNumbers = AbbreviateNumbers
 local ScaleTo100 = CurveConstants.ScaleTo100
+-- Match the health bar's predicted health on Forever.
+local usePredicted = ns.flavor == "forever"
 
 local function Abbreviation(k, m, b)
     local breakpoints = {
@@ -202,8 +204,8 @@ local LIVE = {
     Health = function(unit) return UnitHealth(unit) end,
     Max = function(unit) return UnitHealthMax(unit) end,
     Missing = function(unit) return UnitHealthMissing(unit, false) end,
-    Percent = function(unit) return UnitHealthPercent(unit, false, ScaleTo100) end,
-    MissingPercent = missingCurve and function(unit) return UnitHealthPercent(unit, false, missingCurve) end,
+    Percent = function(unit) return UnitHealthPercent(unit, usePredicted, ScaleTo100) end,
+    MissingPercent = missingCurve and function(unit) return UnitHealthPercent(unit, usePredicted, missingCurve) end,
 }
 
 local SAMPLE = {
@@ -219,12 +221,12 @@ function HealthText:Update(plate, unit)
     local s = settings[plate.state]
     Write(text, s, LIVE, unit)
     if s.hideFull then
-        text:SetAlpha(UnitHealthPercent(unit, false, fullCurve))
+        text:SetAlpha(UnitHealthPercent(unit, usePredicted, fullCurve))
     else
         text:SetAlpha(1)
     end
     if s.curve then
-        local color = UnitHealthPercent(unit, false, s.curve)
+        local color = UnitHealthPercent(unit, usePredicted, s.curve)
         text:SetTextColor(color.r, color.g, color.b, color.a)
     end
 end

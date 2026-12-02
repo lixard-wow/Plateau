@@ -223,9 +223,9 @@ function Health:Update(plate, unit, snap)
     local bar = plate.health
     local interpolation = not snap and smooth[plate.state]
     if interpolation then
-        bar:SetValue(UnitHealthPercent(unit, false, ZeroToOne), interpolation)
+        bar:SetValue(UnitHealthPercent(unit, FOREVER, ZeroToOne), interpolation)
     else
-        bar:SetValue(UnitHealthPercent(unit, false, ZeroToOne))
+        bar:SetValue(UnitHealthPercent(unit, FOREVER, ZeroToOne))
     end
     if spark[plate.state] then
         bar.spark:SetAlpha(UnitHealthPercent(unit, false, sparkCurve))
