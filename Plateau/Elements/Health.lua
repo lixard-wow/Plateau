@@ -2,7 +2,7 @@ local _, ns = ...
 
 local issecretvalue = issecretvalue
 local CreateFrame = CreateFrame
-local UnitHealthPercent = ns.HealthPercent
+local UnitHealthPercent = ns.HealthPercent or UnitHealthPercent
 local UnitHealth = UnitHealth
 local UnitHealthMax = UnitHealthMax
 local UnitSelectionColor = UnitSelectionColor

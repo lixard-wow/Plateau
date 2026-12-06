@@ -1,7 +1,7 @@
 local _, ns = ...
 
 local CreateFrame = CreateFrame
-local UnitHealthPercent = ns.HealthPercent
+local UnitHealthPercent = ns.HealthPercent or UnitHealthPercent
 local FLAT = "Interface\\Buttons\\WHITE8X8"
 
 local settings = {}
