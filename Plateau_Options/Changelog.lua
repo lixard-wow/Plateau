@@ -2,6 +2,17 @@ local _, ns = ...
 
 ns.changelog = {
     {
+        version = "0.1.8",
+        sections = {
+            {
+                title = "Fixed",
+                items = {
+                    "Forever: the health bar now fills from the real health and maximum, so it matches the unit frames, and health percentages use the same reading the unit frames do.",
+                },
+            },
+        },
+    },
+    {
         version = "0.1.7",
         sections = {
             {
