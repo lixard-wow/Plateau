@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Forever: the health bar now fills from the real health and maximum, so it matches the unit frames, and health percentages use the same reading the unit frames do.
+
 ## 0.1.7
 
 ### Changed

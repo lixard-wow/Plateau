@@ -3,7 +3,7 @@ local _, ns = ...
 local UnitHealth = UnitHealth
 local UnitHealthMax = UnitHealthMax
 local UnitHealthMissing = UnitHealthMissing
-local UnitHealthPercent = UnitHealthPercent
+local UnitHealthPercent = ns.HealthPercent
 local AbbreviateNumbers = AbbreviateNumbers
 local ScaleTo100 = CurveConstants.ScaleTo100
 

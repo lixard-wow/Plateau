@@ -114,6 +114,13 @@ function ns.StepCurve(...)
     return curve
 end
 
+local GameHealthPercent = UnitHealthPercent
+
+function ns.HealthPercent(unit, predicted, curve)
+    if ns.flavor == "forever" then predicted = true end
+    return GameHealthPercent(unit, predicted, curve)
+end
+
 function ns.NewSecondsFormatter(millisecondsThreshold)
     local formatter = C_StringUtil.CreateSecondsFormatter()
     formatter:SetDefaultAbbreviation(Enum.SecondsFormatterAbbreviation.OneLetter)

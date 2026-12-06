@@ -2,7 +2,9 @@ local _, ns = ...
 
 local issecretvalue = issecretvalue
 local CreateFrame = CreateFrame
-local UnitHealthPercent = UnitHealthPercent
+local UnitHealthPercent = ns.HealthPercent
+local UnitHealth = UnitHealth
+local UnitHealthMax = UnitHealthMax
 local UnitSelectionColor = UnitSelectionColor
 local UnitAffectingCombat = UnitAffectingCombat
 local UnitThreatSituation = UnitThreatSituation
@@ -222,7 +224,14 @@ end
 function Health:Update(plate, unit, snap)
     local bar = plate.health
     local interpolation = not snap and smooth[plate.state]
-    if interpolation then
+    if FOREVER then
+        bar:SetMinMaxValues(0, UnitHealthMax(unit))
+        if interpolation then
+            bar:SetValue(UnitHealth(unit), interpolation)
+        else
+            bar:SetValue(UnitHealth(unit))
+        end
+    elseif interpolation then
         bar:SetValue(UnitHealthPercent(unit, false, ZeroToOne), interpolation)
     else
         bar:SetValue(UnitHealthPercent(unit, false, ZeroToOne))
@@ -321,6 +330,7 @@ function Health:Preview(plate, state)
     bar.border:Show()
     plate.mobType = state.mobType
     ApplyTexture(plate)
+    bar:SetMinMaxValues(0, 1)
     bar:SetValue(state.health)
     if spark[plate.state] then
         local health = state.health or 1
