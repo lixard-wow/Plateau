@@ -1,5 +1,6 @@
 local _, ns = ...
 
+local FOREVER = ns.flavor == "forever"
 local issecretvalue = issecretvalue
 local CreateFrame = CreateFrame
 local InCombatLockdown = InCombatLockdown
@@ -42,7 +43,10 @@ local GROUPS = {
     {
         key = "important",
         helpful = true,
-        parts = { { filter = "HELPFUL|IMPORTANT|!PLAYER" } },
+        parts = {
+            { filter = "HELPFUL|IMPORTANT|!PLAYER" },
+            FOREVER and { filter = "HELPFUL|!IMPORTANT|!PLAYER", boss = true } or nil,
+        },
     },
 }
 
@@ -497,6 +501,34 @@ local function PartCount(group, index, groupDb, allBuffs)
 end
 Auras.PartCount = PartCount
 
+local function BossShown(container, index, count)
+    if container.group.parts[index].boss and not container.isBoss then
+        return 0
+    end
+    return count
+end
+
+local function ApplyBoss(container, groupDb)
+    local counts, enabled = container.partCount, container.partEnabled
+    if not counts then return end
+    local group = container.group
+    for index, part in ipairs(group.parts) do
+        if part.boss and container.added[index] then
+            local shown = BossShown(container, index, PartCount(group, index, groupDb, groupDb.allBuffs == true))
+            local key = container.keys[index]
+            if counts[index] ~= shown then
+                counts[index] = shown
+                container:SetAuraGroupMaxFrameCount(key, shown)
+            end
+            local on = shown > 0
+            if container.SetAuraGroupEnabled and enabled[index] ~= on then
+                enabled[index] = on
+                container:SetAuraGroupEnabled(key, on)
+            end
+        end
+    end
+end
+
 local function AddPart(container, group, index)
     local part = group.parts[index]
     local filter = part.filter .. (group.key == "important" and NAMEPLATE_ONLY or "")
@@ -565,11 +597,12 @@ local function StyleSet(set, state, db)
                     spacings[index] = spacing
                     container:SetAuraGroupLayout(key, { elementSpacing = spacing, lineSpacing = spacing })
                 end
-                if counts[index] ~= count then
-                    counts[index] = count
-                    container:SetAuraGroupMaxFrameCount(key, count)
+                local shown = BossShown(container, index, count)
+                if counts[index] ~= shown then
+                    counts[index] = shown
+                    container:SetAuraGroupMaxFrameCount(key, shown)
                 end
-                local on = count > 0
+                local on = shown > 0
                 if container.SetAuraGroupEnabled and enabled[index] ~= on then
                     enabled[index] = on
                     container:SetAuraGroupEnabled(key, on)
@@ -757,10 +790,24 @@ function Auras:WarmStep(deadline)
     return true
 end
 
+function Auras:UpdateBoss(plate)
+    if not FOREVER or not plate.auras then return end
+    local boss = plate.mobType == "boss"
+    local db = configs[plate.state]
+    for _, group in ipairs(GROUPS) do
+        local container = plate.auras[group.key]
+        if container.isBoss ~= boss then
+            container.isBoss = boss
+            if db then ApplyBoss(container, db[group.key]) end
+        end
+    end
+end
+
 function Auras:Enable(plate, unit)
     if not plate.auraSet then
         Attach(plate)
     end
+    self:UpdateBoss(plate)
     for _, group in ipairs(GROUPS) do
         local container = plate.auras[group.key]
         if container.currentUnit ~= unit then
