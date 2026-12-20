@@ -158,6 +158,13 @@ local function IsMinion(unit)
     return not UnitIsPlayer(unit) and not ns.UnitColors:IsCompanion(unit) and IsPartyPet(unit)
 end
 
+local function IsSelf(unit)
+    local same = UnitIsUnit(unit, "player")
+    if not issecretvalue(same) then return same == true end
+    local own = GetNamePlateForUnit("player")
+    return own ~= nil and own == GetNamePlateForUnit(unit)
+end
+
 local function Claimable(unit)
     local dead = UnitIsDead(unit)
     if not issecretvalue(dead) and dead then
@@ -170,8 +177,7 @@ local function Claimable(unit)
     if not friendly or not friendly.enabled then
         return false
     end
-    local isSelf = UnitIsUnit(unit, "player")
-    if issecretvalue(isSelf) or isSelf then
+    if IsSelf(unit) then
         return false
     end
     if UnitIsPlayer(unit) then
