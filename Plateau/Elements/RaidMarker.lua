@@ -74,6 +74,10 @@ end
 
 function RaidMarker:Style(plate, db)
     ns.StyleIcon(plate.raidMarker, plate, db)
+    local ratio = ns.FriendlySizeRatio and ns.FriendlySizeRatio(plate) or 1
+    if ratio ~= 1 then
+        ns.SizeIcon(plate.raidMarker, db.size / ratio)
+    end
     plate.markerRingBase = { db.tintSize, ns.HealthBorderOffset(ns.DB.views[plate.state]) }
     plate.markerRingOffset = nil
     LayoutRing(plate)

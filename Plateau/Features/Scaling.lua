@@ -234,6 +234,15 @@ function Scaling:Largest()
     return largest
 end
 
+function ns.FriendlySizeRatio(plate)
+    if plate.preview or plate.state ~= "friendly" then return 1 end
+    local s = settings[plate.state]
+    local friendly = sizeFactor * (s and s.friendlyScale or 1)
+    local base = follow and sizeFactor or 1
+    if friendly <= 0 or base <= 0 then return 1 end
+    return friendly / base
+end
+
 function Scaling:Configured()
     follow = ns.DB.views.enemy.plate.followBlizzardSize == true
 end
