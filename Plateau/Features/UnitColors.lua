@@ -117,7 +117,8 @@ local function TankClass(token)
     return not issecretvalue(class) and TANK_CLASSES[class] == true
 end
 
-local tankAuraSeen = {}
+local tankedBefore = {}
+local playerAura
 
 local function TankKey(token)
     local guid = UnitGUID(token)
@@ -125,16 +126,26 @@ local function TankKey(token)
     return nil
 end
 
-local function TankAura(token)
+local function ReadTankAura(token)
     if not UnitHasEffectivelyTankAura then return nil end
     local ok, has = pcall(UnitHasEffectivelyTankAura, token)
-    local key = TankKey(token)
-    if not ok or issecretvalue(has) then
-        if key then return tankAuraSeen[key] end
-        return nil
+    if not ok or issecretvalue(has) then return nil end
+    return has == true
+end
+
+local function TankAura(token)
+    if not UnitHasEffectivelyTankAura then return nil end
+    local has = ReadTankAura(token)
+    local mine = UnitIsUnit(token, "player")
+    if not issecretvalue(mine) and mine then
+        if has == nil then return playerAura end
+        playerAura = has
+        return has
     end
-    has = has == true
-    if key then tankAuraSeen[key] = has end
+    if has then
+        local key = TankKey(token)
+        if key then tankedBefore[key] = true end
+    end
     return has
 end
 
@@ -142,11 +153,26 @@ local function ForeverTank(token)
     return TankClass(token) and TankAura(token) == true
 end
 
+local function AssignedTank(token)
+    local role = UnitGroupRolesAssigned(token)
+    if issecretvalue(role) then return nil end
+    if role == "TANK" then return true end
+    if role == "DAMAGER" or role == "HEALER" then return false end
+    if GetPartyAssignment then
+        local assigned = GetPartyAssignment("MAINTANK", token)
+        if not issecretvalue(assigned) and assigned == true then return true end
+    end
+    return nil
+end
+
 local function ForeverOtherTank(token)
     if not TankClass(token) then return false end
+    local assigned = AssignedTank(token)
+    if assigned ~= nil then return assigned end
     local aura = TankAura(token)
-    if aura == nil then return true end
-    return aura
+    if aura ~= nil then return aura end
+    local key = TankKey(token)
+    return key ~= nil and tankedBefore[key] == true
 end
 
 local function IsTank(token)
@@ -171,13 +197,14 @@ end
 
 local function UpdateTanks()
     wipe(otherTanks)
-    if not IsInGroup() then wipe(tankAuraSeen) end
+    if not IsInGroup() then wipe(tankedBefore) end
     local prefix = IsInRaid() and "raid" or "party"
     for i = 1, GetNumGroupMembers() do
         local token = prefix .. i
         local exists, mine = UnitExists(token), UnitIsUnit(token, "player")
         if not issecretvalue(exists) and exists and not issecretvalue(mine) and not mine and TankCandidate(token) then
             otherTanks[#otherTanks + 1] = token
+            if ns.flavor == "forever" then TankAura(token) end
         end
     end
 end
@@ -232,7 +259,10 @@ local function TargetColor(cfg, unit)
     local exists = UnitExists(target)
     if issecretvalue(exists) or not exists then return nil end
     local mine = UnitIsUnit(target, "player")
-    if issecretvalue(mine) then return nil end
+    if issecretvalue(mine) then
+        if isTank and HeldByOtherTank(unit) then return OffTankColor(cfg) end
+        return nil
+    end
     if isTank then
         if mine then return cfg.showThreatGood and cfg.threatGood or nil end
         if HeldByOtherTank(unit) then return OffTankColor(cfg) end
@@ -240,7 +270,7 @@ local function TargetColor(cfg, unit)
         return nil
     end
     if mine then return cfg.threatBad end
-    return nil
+    return cfg.showThreatGood and cfg.threatGood or nil
 end
 
 local function ThreatColor(cfg, unit)
@@ -249,7 +279,7 @@ local function ThreatColor(cfg, unit)
     if isTank then
         if status == nil then
             if HeldByOtherTank(unit) then
-                return cfg.showOffTank and cfg.offTankColor or nil
+                return OffTankColor(cfg)
             end
             if LooseOnGroupMember(unit) then
                 return cfg.threatBad

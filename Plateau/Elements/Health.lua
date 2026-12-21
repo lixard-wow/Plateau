@@ -303,6 +303,9 @@ end
 
 function Health:UpdateColor(plate, unit)
     plate.threatSeen = nil
+    if FOREVER and unit and not plate.isFriendly then
+        plate.threatTick = UnitColors:ThreatFor(plate, unit)
+    end
     ApplyTexture(plate)
     UpdateBorder(plate, unit)
     local override = (plate.isTarget and targetColor) or (plate.isFocus and focusColor) or ns.Idle:Color(plate)

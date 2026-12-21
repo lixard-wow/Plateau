@@ -8,16 +8,17 @@ function UnitAffectingCombat() return true end
 function UnitReaction() return 2 end
 function IsInInstance() return true, "party" end
 function IsInRaid() return false end
-function GetNumGroupMembers() return 2 end
+function GetNumGroupMembers() return 3 end
 function GetShapeshiftFormID() return nil end
-function UnitGroupRolesAssigned() return "TANK" end
+local roles = {}
+function UnitGroupRolesAssigned(unit) return roles[unit] or "NONE" end
 Enum = { PowerType = { Mana = 0 } }
 C_SpecializationInfo = {
     GetSpecialization = function() return 1 end,
     GetSpecializationInfo = function() return nil, nil, nil, nil, "TANK" end,
 }
 
-local classes = { player = "WARRIOR", party1 = "WARRIOR", party2 = "ROGUE" }
+local classes = { player = "WARRIOR", party1 = "WARRIOR", party2 = "ROGUE", party3 = "WARRIOR" }
 local auras = { player = true, party1 = true }
 local threat = {}
 local mobTarget = nil
@@ -35,13 +36,17 @@ function UnitExists(unit)
     if unit == "nameplate1target" then return mobTarget ~= nil end
     return classes[unit] ~= nil
 end
+local secretSame = false
 function UnitIsUnit(a, b)
-    if a == "nameplate1target" then a = mobTarget end
+    if a == "nameplate1target" then
+        if secretSame then return "secret" end
+        a = mobTarget
+    end
     return a == b
 end
 function UnitInParty(unit)
     if unit == "nameplate1target" then unit = mobTarget end
-    return unit == "party1" or unit == "party2"
+    return unit == "party1" or unit == "party2" or unit == "party3"
 end
 function UnitInRaid() return nil end
 
@@ -113,7 +118,7 @@ auras.party1 = false
 secretAura = false
 check(Threat() == "warning", "off-tank seen out of stance: no off-tank color")
 secretAura = true
-check(Threat() == "warning", "and it stays that way while the stance is unreadable")
+check(Threat() == "offtank", "seen tanking earlier in the group, stance hidden now: still the other tank")
 auras.party1 = true
 secretAura = false
 UnitHasEffectivelyTankAura = realAura
@@ -132,6 +137,43 @@ check(ns.UnitColors:IsTank() == true, "your own stance unreadable for a moment: 
 threat, mobTarget = { player = 3 }, "player"
 check(Threat() == "good", "and mobs on you keep the safe color")
 UnitHasEffectivelyTankAura = realAura2
+
+local realAura3 = UnitHasEffectivelyTankAura
+local hidden = false
+UnitHasEffectivelyTankAura = function(unit) if hidden and unit ~= "player" then return "secret" end return realAura3(unit) end
+threat, mobTarget = { player = 0, party3 = 3 }, "party3"
+hidden = true
+check(Threat() == "bad", "a warrior never seen in a tank stance who holds the mob is not the other tank")
+roles.party3 = "TANK"
+check(Threat() == "offtank", "a warrior who picked the tank role counts as the other tank with his stance hidden")
+roles.party3 = nil
+auras.party3 = true
+hidden = false
+check(Threat() == "offtank", "seen in a tank stance between pulls: off-tank")
+auras.party3 = false
+hidden = true
+check(Threat() == "offtank", "seen tanking earlier, stance hidden now: still the other tank")
+hidden = false
+check(Threat() == "bad", "readable out of stance: not the other tank")
+roles.party1 = "DAMAGER"
+hidden = true
+threat, mobTarget = { player = 0, party1 = 3 }, "party1"
+check(Threat() == "bad", "a warrior who picked the damage role is not the other tank")
+roles.party1 = nil
+hidden = false
+UnitHasEffectivelyTankAura = realAura3
+
+secretSame = true
+threat, mobTarget = { player = "secret", party1 = 3 }, "party1"
+check(Threat() == "offtank", "your threat and the mob's target both hidden: the other tank's readable threat still gives off-tank")
+secretSame = false
+
+threat, mobTarget = { player = "secret", party1 = 3 }, "party1"
+classes.player = "ROGUE"
+script(nil, "UNIT_AURA")
+check(Threat() == "good", "damage dealer, threat hidden, mob on the tank: safe color")
+classes.player = "WARRIOR"
+script(nil, "UNIT_AURA")
 
 auras.player = false
 restyles = 0
