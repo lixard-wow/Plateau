@@ -337,7 +337,7 @@ for i = 1, #ORDER do
 end
 
 local function MobTypeColor(cfg, flags, previewing)
-    if not cfg.mobTypes or not flags then return nil end
+    if FOREVER or not cfg.mobTypes or not flags then return nil end
     if cfg.mobTypesInstancesOnly and not inInstance and not previewing then return nil end
     for i = 1, #ORDER do
         local mobType = ORDER[i]
@@ -535,6 +535,9 @@ function UnitColors:Explain(plate, unit)
             end
             return L["enemy player: class unavailable, so %s"]:format(Reaction())
         end
+        return Reaction()
+    end
+    if FOREVER then
         return Reaction()
     end
     if cfg.mobTypes and not (cfg.mobTypesInstancesOnly and not inInstance) then

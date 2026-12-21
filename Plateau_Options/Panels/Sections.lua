@@ -137,6 +137,9 @@ local SHOW_CASTS = {
     { value = "interruptible", label = "Only interruptible" },
     { value = "important", label = "Only important" },
 }
+if Plateau.flavor == "forever" then
+    SHOW_CASTS[3] = nil
+end
 
 local VALUE_PRECISION = {
     { value = "standard", label = "Standard  (52.3K, 1.23M)" },
@@ -977,6 +980,22 @@ local function GateList(test, reason, ...)
     return specs
 end
 
+local function IsRetail()
+    return Plateau.flavor ~= "forever"
+end
+
+local function RetailOnly(spec)
+    spec.visibleIf = IsRetail
+    return spec
+end
+
+local function RetailOnlyList(specs)
+    for _, spec in ipairs(specs) do
+        spec.visibleIf = IsRetail
+    end
+    return specs
+end
+
 local PERCENT_FORMATS = { percent = true, both = true, paren = true, percentFirst = true, missingPercent = true }
 local TEXT_ON = "Turn on Show health text to use this."
 
@@ -1081,6 +1100,15 @@ local PREVIEW_CASTS = {
     { value = "kickCooldown", label = "Interrupt on cooldown" },
     { value = "interrupted", label = "Interrupted" },
 }
+if Plateau.flavor == "forever" then
+    local kept = {}
+    for _, pick in ipairs(PREVIEW_CASTS) do
+        if pick.value ~= "important" and pick.value ~= "importantStop" then
+            kept[#kept + 1] = pick
+        end
+    end
+    PREVIEW_CASTS = kept
+end
 
 local PREVIEW_ENEMIES = {
     { value = "caster", label = "Caster" },
@@ -1791,10 +1819,10 @@ ns.sections = {
         { type = "Toggle", path = "look.colors.classColors", label = "Use class colors for enemy players",
           tooltip = "Colors enemy player health bars by class." },
 
-        { type = "Header", label = "Enemy types" },
-        { type = "Toggle", path = "look.colors.mobTypes", label = "Enemy type colors",
-          tooltip = "Colors enemies by type. An enemy that matches several types uses the first in this order: bosses, lieutenants, higher-level elites, minor enemies, casters, other elites." },
-        GateList(On("look.colors.mobTypes"), "Turn on Enemy type colors to use this.",
+        RetailOnly({ type = "Header", label = "Enemy types" }),
+        RetailOnly({ type = "Toggle", path = "look.colors.mobTypes", label = "Enemy type colors",
+          tooltip = "Colors enemies by type. An enemy that matches several types uses the first in this order: bosses, lieutenants, higher-level elites, minor enemies, casters, other elites." }),
+        RetailOnlyList(GateList(On("look.colors.mobTypes"), "Turn on Enemy type colors to use this.",
             { type = "Toggle", path = "look.colors.mobTypesInstancesOnly", label = "Only in dungeons, raids and delves",
               tooltip = "Open-world enemies use reaction colors." },
             { type = "ToggleColor", path = "look.colors.boss", colorPath = "look.colors.bossColor", label = "Bosses",
@@ -1808,7 +1836,7 @@ ns.sections = {
             { type = "ToggleColor", path = "look.colors.higher", colorPath = "look.colors.higherColor", label = "Higher-level elites",
               tooltip = "Elites one level above you." },
             { type = "ToggleColor", path = "look.colors.trivial", colorPath = "look.colors.trivialColor", label = "Other enemies",
-              tooltip = "Minor enemies, and any enemy that matches no other type." }),
+              tooltip = "Minor enemies, and any enemy that matches no other type." })),
 
         { type = "Header", label = "Reaction colors" },
         { type = "Toggle", path = "look.colors.customReaction", label = "Custom reaction colors",
@@ -2169,26 +2197,26 @@ ns.sections = {
           end,
           tooltip = "Thickness of the interrupt ready marker." }, On("look.castbar.kickMarker"), "Turn on Show interrupt ready marker to use this."),
 
-        { type = "Header", label = "Important casts" },
-        { type = "ToggleColor", path = "look.castbar.importantGlow", colorPath = "look.castbar.importantColor", label = "Highlight important casts",
-          tooltip = "Adds a glow to casts the game marks as important, including ones that can't be interrupted." },
-        Gate({ type = "Slider", path = "look.castbar.glowSize", label = "Glow size", min = 0, max = 6,
-          tooltip = "Size of the glow around important casts." }, On("look.castbar.importantGlow"), "Turn on Highlight important casts to use this."),
+        RetailOnly({ type = "Header", label = "Important casts" }),
+        RetailOnly({ type = "ToggleColor", path = "look.castbar.importantGlow", colorPath = "look.castbar.importantColor", label = "Highlight important casts",
+          tooltip = "Adds a glow to casts the game marks as important, including ones that can't be interrupted." }),
+        RetailOnly(Gate({ type = "Slider", path = "look.castbar.glowSize", label = "Glow size", min = 0, max = 6,
+          tooltip = "Size of the glow around important casts." }, On("look.castbar.importantGlow"), "Turn on Highlight important casts to use this.")),
 
         { type = "Header", label = "Cast bar colors" },
-        { type = "Note", label = "Cast bar colors show whether your interrupt is ready and whether the cast can be interrupted. Important casts use their own colors.", height = 32 },
+        { type = "Note", label = Plateau.flavor == "forever" and "Cast bar colors show whether your interrupt is ready and whether the cast can be interrupted." or "Cast bar colors show whether your interrupt is ready and whether the cast can be interrupted. Important casts use their own colors.", height = 32 },
         { type = "Color", path = "look.castbar.readyColor", label = "Interrupt ready",
           tooltip = "Cast bar color when your interrupt is off cooldown. Range is not checked. Also used when you have no interrupt." },
         { type = "Color", path = "look.castbar.notReadyColor", label = "Interrupt on cooldown",
           tooltip = "Cast bar color when your interrupt is on cooldown." },
-        { type = "Color", path = "look.castbar.importantReadyColor", label = "Important cast: interrupt ready",
-          tooltip = "Color for important casts when your interrupt is off cooldown." },
-        { type = "Color", path = "look.castbar.importantNotReadyColor", label = "Important cast: interrupt on cooldown",
-          tooltip = "Color for important casts when your interrupt is on cooldown." },
+        RetailOnly({ type = "Color", path = "look.castbar.importantReadyColor", label = "Important cast: interrupt ready",
+          tooltip = "Color for important casts when your interrupt is off cooldown." }),
+        RetailOnly({ type = "Color", path = "look.castbar.importantNotReadyColor", label = "Important cast: interrupt on cooldown",
+          tooltip = "Color for important casts when your interrupt is on cooldown." }),
         { type = "Color", path = "look.castbar.uninterruptible", label = "Uninterruptible cast",
           tooltip = "Color for casts that can't be interrupted. Lower its opacity to let the bar show through." },
-        { type = "Color", path = "look.castbar.importantUninterruptible", label = "Important cast: uninterruptible",
-          tooltip = "Color for important casts that can't be interrupted." },
+        RetailOnly({ type = "Color", path = "look.castbar.importantUninterruptible", label = "Important cast: uninterruptible",
+          tooltip = "Color for important casts that can't be interrupted." }),
 
         { type = "Header", label = "Text" },
         { type = "Toggle", path = "look.castbar.showSpellName", label = "Show spell name",

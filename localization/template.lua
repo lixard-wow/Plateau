@@ -200,6 +200,7 @@ L["Cast bar color when your interrupt is off cooldown. Range is not checked. Als
 L["Cast bar color when your interrupt is on cooldown."] = "Cast bar color when your interrupt is on cooldown."
 L["Cast bar colored by your own interrupt: ready, on cooldown, important and uninterruptible casts each get their own colors, with a marker for when your interrupt comes back, a glow on important casts, the cast's target and who interrupted it."] = "Cast bar colored by your own interrupt: ready, on cooldown, important and uninterruptible casts each get their own colors, with a marker for when your interrupt comes back, a glow on important casts, the cast's target and who interrupted it."
 L["Cast bar colors"] = "Cast bar colors"
+L["Cast bar colors show whether your interrupt is ready and whether the cast can be interrupted."] = "Cast bar colors show whether your interrupt is ready and whether the cast can be interrupted."
 L["Cast bar colors show whether your interrupt is ready and whether the cast can be interrupted. Important casts use their own colors."] = "Cast bar colors show whether your interrupt is ready and whether the cast can be interrupted. Important casts use their own colors."
 L["Cast bar: highlight important casts"] = "Cast bar: highlight important casts"
 L["Cast bar: highlight when aimed at you"] = "Cast bar: highlight when aimed at you"

@@ -23,6 +23,7 @@ local INTERRUPTED_TEXT = INTERRUPTED or ns.L["Interrupted"]
 local INTERRUPTED_BY = SPELL_INTERRUPTED_BY or ns.L["Interrupted by %s"]
 local InterruptReady = ns.InterruptReady
 
+local FOREVER = ns.flavor == "forever"
 local TIMER_WIDTH = 30
 local READY_TICK = 0.1
 
@@ -374,7 +375,7 @@ function Castbar:Configure(db, state)
     s.showTarget = db.showTarget
     s.targetColor = db.targetColor
     s.targetClassColor = db.targetClassColor
-    s.showGlow = db.importantGlow
+    s.showGlow = db.importantGlow and not FOREVER
     s.showKickMarker = db.kickMarker
     s.showInterrupter = db.showInterrupter
     s.interruptHold = db.interruptHold
@@ -386,7 +387,7 @@ function Castbar:Configure(db, state)
     s.showSpellName = db.showSpellName ~= false
     s.drain = db.drainCasts == true
     s.shieldIcon = db.shieldIcon == true
-    s.showCasts = db.showCasts
+    s.showCasts = (FOREVER and db.showCasts == "important") and "all" or db.showCasts
     InterruptReady:SetColors(state, "normal", db.readyColor, db.notReadyColor)
     InterruptReady:SetColors(state, "important", db.importantReadyColor, db.importantNotReadyColor)
 end
@@ -824,7 +825,7 @@ function Castbar:Refresh(plate, unit, ending)
     bar.notInterruptible = notInterruptible
     bar.channel = channel
     bar.drains = direction == REMAINING
-    local important = IsSpellImportant(spellID)
+    local important = not FOREVER and IsSpellImportant(spellID)
     bar.isImportant = important
     ApplyFill(bar)
 
