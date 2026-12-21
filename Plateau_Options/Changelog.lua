@@ -2,6 +2,27 @@ local _, ns = ...
 
 ns.changelog = {
     {
+        version = "0.1.9",
+        sections = {
+            {
+                title = "Fixed",
+                items = {
+                    "Forever: tank threat colors hold for the whole fight. Mobs on you keep the safe color, and mobs the other tank holds keep the off-tank color, also when the game hides threat or stances for a moment.",
+                    "Forever: another warrior, druid or paladin counts as the other tank when they picked the tank role, or were seen in a tank stance while in your group. Picking roles gives the most reliable colors.",
+                    "Friendly players in a group keep Plateau's look and class colors instead of sometimes switching to the game's plates.",
+                    "Raid markers over friendly names are the same size as on enemies.",
+                },
+            },
+            {
+                title = "Changed",
+                items = {
+                    "Forever: boss plates also show the boss's other buffs, such as enrages and shields.",
+                    "Forever: options for important casts and enemy type colors are hidden, since Forever content doesn't use them.",
+                },
+            },
+        },
+    },
+    {
         version = "0.1.8",
         sections = {
             {
