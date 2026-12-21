@@ -180,6 +180,8 @@ function Health:UpdateMobType(plate, unit)
     else
         plate.mobType = UnitColors:MobType(unit, plate.mobFlags)
     end
+    local auras = ns.Elements.Auras
+    if auras and auras.UpdateBoss then auras:UpdateBoss(plate) end
 end
 
 function Health:Disable(plate)
