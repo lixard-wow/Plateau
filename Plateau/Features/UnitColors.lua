@@ -118,11 +118,30 @@ local function TankClass(token)
 end
 
 local tankedBefore = {}
+local rosterGuid = {}
 local playerAura
+local OWN_TANK_FORMS = { [5] = true, [8] = true, [18] = true }
+local OWN_FORM_CLASSES = { WARRIOR = true, DRUID = true }
 
 local function TankKey(token)
     local guid = UnitGUID(token)
-    if guid and not issecretvalue(guid) then return guid end
+    if issecretvalue(guid) then return rosterGuid[token] end
+    return guid or rosterGuid[token]
+end
+
+local function OwnStance()
+    local _, class = UnitClass("player")
+    if issecretvalue(class) then return nil end
+    if OWN_FORM_CLASSES[class] and GetShapeshiftFormID then
+        local form = GetShapeshiftFormID()
+        if issecretvalue(form) then return nil end
+        return OWN_TANK_FORMS[form] == true
+    end
+    if class == "PALADIN" and C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID then
+        local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, 25780)
+        if not ok or issecretvalue(aura) then return nil end
+        return aura ~= nil
+    end
     return nil
 end
 
@@ -138,7 +157,11 @@ local function TankAura(token)
     local has = ReadTankAura(token)
     local mine = UnitIsUnit(token, "player")
     if not issecretvalue(mine) and mine then
-        if has == nil then return playerAura end
+        if has == nil then
+            local own = OwnStance()
+            if own ~= nil then playerAura = own end
+            return playerAura
+        end
         playerAura = has
         return has
     end
@@ -197,6 +220,7 @@ end
 
 local function UpdateTanks()
     wipe(otherTanks)
+    wipe(rosterGuid)
     if not IsInGroup() then wipe(tankedBefore) end
     local prefix = IsInRaid() and "raid" or "party"
     for i = 1, GetNumGroupMembers() do
@@ -204,6 +228,8 @@ local function UpdateTanks()
         local exists, mine = UnitExists(token), UnitIsUnit(token, "player")
         if not issecretvalue(exists) and exists and not issecretvalue(mine) and not mine and TankCandidate(token) then
             otherTanks[#otherTanks + 1] = token
+            local guid = UnitGUID(token)
+            if not issecretvalue(guid) then rosterGuid[token] = guid end
             if ns.flavor == "forever" then TankAura(token) end
         end
     end

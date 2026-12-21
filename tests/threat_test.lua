@@ -1,5 +1,6 @@
 function IsInGroup() return GetNumGroupMembers() > 0 end
-function UnitGUID(unit) return "guid-" .. tostring(unit) end
+local secretGuid = false
+function UnitGUID(unit) if secretGuid then return "secret" end return "guid-" .. tostring(unit) end
 function issecretvalue(v) return v == "secret" end
 function wipe(t) for k in pairs(t) do t[k] = nil end return t end
 function UnitIsTapDenied() return false end
@@ -9,7 +10,8 @@ function UnitReaction() return 2 end
 function IsInInstance() return true, "party" end
 function IsInRaid() return false end
 function GetNumGroupMembers() return 3 end
-function GetShapeshiftFormID() return nil end
+local formID = "secret"
+function GetShapeshiftFormID() return formID end
 local roles = {}
 function UnitGroupRolesAssigned(unit) return roles[unit] or "NONE" end
 Enum = { PowerType = { Mana = 0 } }
@@ -162,6 +164,34 @@ check(Threat() == "bad", "a warrior who picked the damage role is not the other 
 roles.party1 = nil
 hidden = false
 UnitHasEffectivelyTankAura = realAura3
+
+
+local realAura4 = UnitHasEffectivelyTankAura
+UnitHasEffectivelyTankAura = function(unit) if unit ~= "player" then return "secret" end return realAura4(unit) end
+auras.party3 = true
+UnitHasEffectivelyTankAura = realAura4
+script(nil, "GROUP_ROSTER_UPDATE")
+check(Threat() ~= nil, "roster update reads the group")
+UnitHasEffectivelyTankAura = function(unit) return "secret" end
+secretGuid = true
+threat, mobTarget = { player = 0, party3 = 3 }, "party3"
+check(Threat() == "offtank", "tank seen in stance, then stance and GUID both hidden: still the other tank, no error")
+secretGuid = false
+auras.party3 = false
+
+formID = 18
+script(nil, "UPDATE_SHAPESHIFT_FORM")
+check(ns.UnitColors:IsTank() == true, "stance hidden, Defensive Stance form readable: tank")
+formID = 17
+script(nil, "UPDATE_SHAPESHIFT_FORM")
+check(ns.UnitColors:IsTank() == false, "stance hidden, swap to Battle Stance: no longer a tank")
+threat, mobTarget = { player = 3 }, "player"
+check(Threat() == "bad", "and a mob on you shows the threat color for a damage dealer")
+formID = 18
+script(nil, "UPDATE_SHAPESHIFT_FORM")
+check(ns.UnitColors:IsTank() == true, "back to Defensive Stance while hidden: tank again")
+formID = "secret"
+UnitHasEffectivelyTankAura = realAura4
 
 secretSame = true
 threat, mobTarget = { player = "secret", party1 = 3 }, "party1"
