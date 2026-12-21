@@ -1,3 +1,5 @@
+function IsInGroup() return GetNumGroupMembers() > 0 end
+function UnitGUID(unit) return "guid-" .. tostring(unit) end
 function issecretvalue(v) return v == "secret" end
 function wipe(t) for k in pairs(t) do t[k] = nil end return t end
 function UnitIsTapDenied() return false end

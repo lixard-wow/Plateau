@@ -1,3 +1,5 @@
+function IsInGroup() return GetNumGroupMembers() > 0 end
+function UnitGUID(unit) return "guid-" .. tostring(unit) end
 function issecretvalue(v) return v == "secret" end
 function wipe(t) for k in pairs(t) do t[k] = nil end return t end
 function UnitIsTapDenied() return false end
@@ -94,6 +96,27 @@ auras.party1 = true
 
 threat, mobTarget = { player = 1, party2 = 3 }, "party2"
 check(Threat() == "warning", "a mob that left for the rogue: warning, not off-tank")
+
+local secretAura = false
+local realAura = UnitHasEffectivelyTankAura
+UnitHasEffectivelyTankAura = function(unit)
+    if secretAura and unit ~= "player" then return "secret" end
+    return realAura(unit)
+end
+threat, mobTarget = { player = 2, party1 = 3 }, "party1"
+check(Threat() == "offtank", "off-tank seen in stance before combat")
+secretAura = true
+check(Threat() == "offtank", "off-tank stance unreadable in combat: last seen stance keeps the off-tank color")
+threat, mobTarget = { player = 2, party1 = "secret" }, "party1"
+check(Threat() == "offtank", "off-tank threat unreadable: the mob's target still gives the off-tank color")
+auras.party1 = false
+secretAura = false
+check(Threat() == "warning", "off-tank seen out of stance: no off-tank color")
+secretAura = true
+check(Threat() == "warning", "and it stays that way while the stance is unreadable")
+auras.party1 = true
+secretAura = false
+UnitHasEffectivelyTankAura = realAura
 
 auras.player = false
 restyles = 0

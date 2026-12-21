@@ -117,15 +117,36 @@ local function TankClass(token)
     return not issecretvalue(class) and TANK_CLASSES[class] == true
 end
 
+local tankAuraSeen = {}
+
+local function TankKey(token)
+    local guid = UnitGUID(token)
+    if guid and not issecretvalue(guid) then return guid end
+    return nil
+end
+
 local function TankAura(token)
     if not UnitHasEffectivelyTankAura then return nil end
     local ok, has = pcall(UnitHasEffectivelyTankAura, token)
-    if not ok or issecretvalue(has) then return nil end
-    return has == true
+    local key = TankKey(token)
+    if not ok or issecretvalue(has) then
+        if key then return tankAuraSeen[key] end
+        return nil
+    end
+    has = has == true
+    if key then tankAuraSeen[key] = has end
+    return has
 end
 
 local function ForeverTank(token)
     return TankClass(token) and TankAura(token) == true
+end
+
+local function ForeverOtherTank(token)
+    if not TankClass(token) then return false end
+    local aura = TankAura(token)
+    if aura == nil then return true end
+    return aura
 end
 
 local function IsTank(token)
@@ -150,6 +171,7 @@ end
 
 local function UpdateTanks()
     wipe(otherTanks)
+    if not IsInGroup() then wipe(tankAuraSeen) end
     local prefix = IsInRaid() and "raid" or "party"
     for i = 1, GetNumGroupMembers() do
         local token = prefix .. i
@@ -165,11 +187,23 @@ local function HeldByOtherTank(unit)
     for i = 1, #otherTanks do
         local token = otherTanks[i]
         local status = UnitThreatSituation(token, unit)
-        if not issecretvalue(status) and status == 3 and (not live or IsTank(token)) then
+        if not issecretvalue(status) and status == 3 and (not live or ForeverOtherTank(token)) then
             return true
         end
     end
     local target = targetTokens[unit]
+    if live then
+        local exists = UnitExists(target)
+        if issecretvalue(exists) or not exists then return false end
+        for i = 1, #otherTanks do
+            local token = otherTanks[i]
+            local same = UnitIsUnit(target, token)
+            if not issecretvalue(same) and same then
+                return ForeverOtherTank(token)
+            end
+        end
+        return false
+    end
     if not IsTank(target) then return false end
     local mine = UnitIsUnit(target, "player")
     return not issecretvalue(mine) and not mine
