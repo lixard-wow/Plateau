@@ -227,9 +227,25 @@ local function OffTankColor(cfg)
     return cfg.showThreatGood and cfg.threatGood or nil
 end
 
+local function TargetColor(cfg, unit)
+    local target = targetTokens[unit]
+    local exists = UnitExists(target)
+    if issecretvalue(exists) or not exists then return nil end
+    local mine = UnitIsUnit(target, "player")
+    if issecretvalue(mine) then return nil end
+    if isTank then
+        if mine then return cfg.showThreatGood and cfg.threatGood or nil end
+        if HeldByOtherTank(unit) then return OffTankColor(cfg) end
+        if LooseOnGroupMember(unit) then return cfg.threatBad end
+        return nil
+    end
+    if mine then return cfg.threatBad end
+    return nil
+end
+
 local function ThreatColor(cfg, unit)
     local status = UnitThreatSituation("player", unit)
-    if issecretvalue(status) then return nil end
+    if issecretvalue(status) then return TargetColor(cfg, unit) end
     if isTank then
         if status == nil then
             if HeldByOtherTank(unit) then

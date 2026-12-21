@@ -118,6 +118,21 @@ auras.party1 = true
 secretAura = false
 UnitHasEffectivelyTankAura = realAura
 
+threat, mobTarget = { player = "secret" }, "player"
+check(Threat() == "good", "your own threat unreadable, the mob is on you: safe color")
+threat, mobTarget = { player = "secret", party1 = 3 }, "party1"
+check(Threat() == "offtank", "your own threat unreadable, the mob is on the other tank: off-tank color")
+threat, mobTarget = { player = "secret", party2 = 3 }, "party2"
+check(Threat() == "bad", "your own threat unreadable, the mob is on the rogue: lost-aggro color")
+
+local realAura2 = UnitHasEffectivelyTankAura
+UnitHasEffectivelyTankAura = function(unit) if unit == "player" then return "secret" end return realAura2(unit) end
+script(nil, "UNIT_AURA")
+check(ns.UnitColors:IsTank() == true, "your own stance unreadable for a moment: you stay a tank")
+threat, mobTarget = { player = 3 }, "player"
+check(Threat() == "good", "and mobs on you keep the safe color")
+UnitHasEffectivelyTankAura = realAura2
+
 auras.player = false
 restyles = 0
 script(nil, "UNIT_AURA")
