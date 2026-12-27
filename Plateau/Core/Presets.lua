@@ -369,6 +369,8 @@ ns.presets = {
                 ["look.castbar.importantNotReadyColor"] = { 0.84, 0.37, 0, 1 },
                 ["look.castbar.uninterruptible"] = { 0.6, 0.6, 0.6, 1 },
                 ["look.castbar.importantUninterruptible"] = { 0.94, 0.89, 0.26, 1 },
+                ["look.castbar.longCastColor"] = { 0.34, 0.71, 0.91, 1 },
+                ["look.castbar.bossCastColor"] = { 0.94, 0.89, 0.26, 1 },
             },
         },
         {
@@ -393,6 +395,8 @@ ns.presets = {
                 ["look.castbar.importantNotReadyColor"] = { 1, 1, 1, 1 },
                 ["look.castbar.uninterruptible"] = { 0.45, 0.45, 0.45, 1 },
                 ["look.castbar.importantUninterruptible"] = { 1, 0.6, 0.8, 1 },
+                ["look.castbar.longCastColor"] = { 0.9, 0.1, 0.6, 1 },
+                ["look.castbar.bossCastColor"] = { 1, 0.6, 0.8, 1 },
             },
         },
     },

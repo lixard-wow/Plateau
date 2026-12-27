@@ -1107,6 +1107,8 @@ if Plateau.flavor == "forever" then
             kept[#kept + 1] = pick
         end
     end
+    kept[#kept + 1] = { value = "long", label = "Long cast" }
+    kept[#kept + 1] = { value = "boss", label = "Boss cast" }
     PREVIEW_CASTS = kept
 end
 
@@ -2272,7 +2274,45 @@ ns.sections = {
             { type = "Toggle", path = "look.castbar.interruptKeepName", label = "Keep spell name",
               tooltip = "Keeps the spell name and shows the interrupted message in its own position." },
             { type = "ToggleColor", path = "look.castbar.interruptFlash", colorPath = "look.castbar.interruptFlashColor", label = "Flash when interrupted",
-              tooltip = "The cast bar flashes this color when a cast is interrupted." }))),
+              tooltip = "The cast bar flashes this color when a cast is interrupted." }
+    ), (function(specs)
+        for _, spec in ipairs(specs) do
+            spec.visibleIf = function() return not IsRetail() end
+        end
+        return specs
+    end)(List(
+        { type = "Header", label = "Long and boss casts" },
+        { type = "ToggleColor", path = "look.castbar.longCast", colorPath = "look.castbar.longCastColor", label = "Color long casts",
+          set = function(value)
+              ns.Set("look.castbar.longCast", value)
+              if value and ns.SetPreviewPick then
+                  ns.SetPreviewPick("cast", "long")
+              end
+          end,
+          tooltip = "Casts that take at least this long get their own color. Channels are not included. The interrupt on cooldown and uninterruptible colors still show." },
+        Gate({ type = "Slider", path = "look.castbar.longCastTime", label = "Long cast time", min = 1, max = 6, step = 0.1, unit = "s",
+          tooltip = "How many seconds a cast must take to count as long." }, On("look.castbar.longCast"), "Turn on Color long casts to use this."),
+        { type = "ToggleColor", path = "look.castbar.bossCast", colorPath = "look.castbar.bossCastColor", label = "Color boss casts",
+          set = function(value)
+              ns.Set("look.castbar.bossCast", value)
+              if value and ns.SetPreviewPick then
+                  ns.SetPreviewPick("cast", "boss")
+              end
+          end,
+          tooltip = "Casts and channels from bosses get their own color. The interrupt on cooldown and uninterruptible colors still show." },
+        GateList(function() return ns.Get("look.castbar.longCast") == true or ns.Get("look.castbar.bossCast") == true end, "Turn on Color long casts or Color boss casts to use this.",
+            { type = "Toggle", path = "look.castbar.castGlow", label = "Glow around long and boss casts",
+              tooltip = "Adds a glow in the same color, so these casts stand out even when they can't be interrupted." }),
+        Gate({ type = "Slider", path = "look.castbar.glowSize", label = "Glow size", min = 0, max = 6,
+          tooltip = "Size of the glow around long and boss casts." },
+            function() return ns.Get("look.castbar.castGlow") == true and (ns.Get("look.castbar.longCast") == true or ns.Get("look.castbar.bossCast") == true) end,
+            function()
+                if ns.Get("look.castbar.longCast") == true or ns.Get("look.castbar.bossCast") == true then
+                    return "Turn on Glow around long and boss casts to use this."
+                end
+                return "Turn on Color long casts or Color boss casts to use this."
+            end)
+    )))),
 
     Section("shield", "Buff warnings", { "look.shield.alertImportant", "look.shield.alertColor", "look.shield.alertDefensive", "look.shield.defensiveColor", "look.shield.alertEnrage", "look.shield.enrageColor", "look.shield.alertMagic", "look.shield.magicColor", "look.shield.alertOnlyMine", "look.shield.alertSize", "look.shield.alertTexture", "look.shield.alertTextureAlpha", "look.shield.alertOrder" }, List(
         { type = "Note", label = "Marks enemies that have certain buffs with a colored border or a health bar overlay. Buff icons are on the Enemy buffs and Important tabs.", height = 32 },

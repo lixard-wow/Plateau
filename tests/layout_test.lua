@@ -94,6 +94,33 @@ local function hasHeader(section, label)
     return false
 end
 check(hasHeader(byKey.castbar, "Cast bar colors"), "Cast bar has a Cast bar colors section")
+do
+    local forever, glow, retailShows = {}, nil, false
+    local startsAt
+    for i, spec in ipairs(byKey.castbar.controls) do
+        if spec.type == "Header" and spec.label == "Long and boss casts" then startsAt = i end
+        if startsAt then
+            forever[#forever + 1] = spec
+            if spec.path == "look.castbar.glowSize" then glow = spec end
+            retailShows = retailShows or not spec.visibleIf or spec.visibleIf() == true
+        end
+    end
+    check(#forever == 6 and not retailShows, "Long and boss casts is the last part of Cast bar and is hidden on retail")
+    Plateau.flavor = "forever"
+    local shown = 0
+    for _, spec in ipairs(forever) do shown = shown + (spec.visibleIf() and 1 or 0) end
+    Plateau.flavor = "mainline"
+    check(shown == 6, "Forever shows every long and boss cast option")
+    local realGet, values = nsOpt.Get, { ["look.castbar.castGlow"] = true }
+    nsOpt.Get = function(path) return values[path] end
+    local before = glow.enabledIf()
+    values["look.castbar.bossCast"] = true
+    local on = glow.enabledIf()
+    values["look.castbar.castGlow"] = false
+    local off = glow.enabledIf()
+    nsOpt.Get = realGet
+    check(not before and on and not off, "Glow size needs the glow and one of the two cast colors")
+end
 check(not hasHeader(byKey.health, "Cast bar colors"), "Health bar has no Cast bar colors section")
 local function groupCovers(section, path)
     local group = section.group

@@ -697,6 +697,7 @@ local function ApplySample()
     local cast = castData
     local kind = picks.cast
     cast.important = kind == "important" or kind == "importantStop"
+    cast.long = kind == "long"
     cast.onCooldown = kind == "kickCooldown"
     cast.notInterruptible = kind == "cantInterrupt" or kind == "importantStop"
     cast.interrupted = kind == "interrupted"
@@ -704,7 +705,7 @@ local function ApplySample()
     local executeOn = On("look.execute.highlight") or On("look.execute.lines")
     sample.health = (here.health and executeOn) and 0.12 or baseHealth
     local enemy = picks.enemy
-    sample.mobType = MOB_TYPES[enemy] and enemy or "caster"
+    sample.mobType = kind == "boss" and "boss" or MOB_TYPES[enemy] and enemy or "caster"
     sample.isPlayer = enemy == "enemyPlayer" or nil
     sample.class = enemy == "enemyPlayer" and playerClass or nil
     sample.neutral = enemy == "neutral" or nil

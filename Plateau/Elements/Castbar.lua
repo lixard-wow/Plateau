@@ -26,6 +26,7 @@ local InterruptReady = ns.InterruptReady
 local FOREVER = ns.flavor == "forever"
 local TIMER_WIDTH = 30
 local READY_TICK = 0.1
+local LENGTH_SLACK = 0.05
 
 local settings = {}
 
@@ -104,6 +105,51 @@ local function TargetTextColor(s, unit)
     return s.targetColor[1], s.targetColor[2], s.targetColor[3], s.targetColor[4]
 end
 
+local function MeasureCast(bar)
+    if not FOREVER then return end
+    local s = settings[bar.plate.state]
+    bar.measured = s.longCast and bar.castLength ~= nil
+    bar.longAlpha = bar.measured and bar.castLength:EvaluateTotalDuration(s.longCurve) or nil
+end
+
+local function PaintStandout(bar, kind, alpha, glowAlpha)
+    local s = settings[bar.plate.state]
+    if not kind then
+        bar.standout:SetAlpha(0)
+        bar.glow:SetAlpha(0)
+        return
+    end
+    local plain = kind == "boss" and s.bossColor or s.longColor
+    local color = Readiness() and InterruptReady:GetColor(bar.plate.state, kind)
+    if color then
+        bar.standout:SetVertexColor(color.r, color.g, color.b)
+    else
+        bar.standout:SetVertexColor(plain[1], plain[2], plain[3])
+    end
+    bar.standout:SetAlpha(alpha)
+    if s.castGlow then
+        bar.glow:SetColor(plain[1], plain[2], plain[3], 1)
+        bar.glow:SetAlpha(glowAlpha)
+    else
+        bar.glow:SetAlpha(0)
+    end
+end
+
+local function ApplyStandout(bar)
+    if not FOREVER then return end
+    local plate = bar.plate
+    local s = settings[plate.state]
+    if bar.holding or plate.isFriendly then
+        PaintStandout(bar)
+    elseif s.bossCast and plate.mobType == "boss" then
+        PaintStandout(bar, "boss", s.bossColor[4] or 1, s.bossColor[4] or 1)
+    elseif bar.measured then
+        PaintStandout(bar, "long", bar.longAlpha, bar.longAlpha)
+    else
+        PaintStandout(bar)
+    end
+end
+
 local function ApplyFill(bar)
     local state = bar.plate.state
     local s = settings[state]
@@ -155,6 +201,7 @@ local function ApplyFill(bar)
     else
         bar:SetAlpha(1)
     end
+    ApplyStandout(bar)
 end
 
 local function PointMarker(bar, channel)
@@ -304,6 +351,13 @@ function Castbar:Create(plate)
     bar.spark:SetBlendMode("ADD")
     bar.spark:Hide()
 
+    if FOREVER then
+        bar.standout = bar:CreateTexture(nil, "ARTWORK", nil, 6)
+        bar.standout:SetTexture(FLAT)
+        bar.standout:SetAllPoints(bar:GetStatusBarTexture() or bar)
+        bar.standout:SetAlpha(0)
+    end
+
     bar.shield = bar:CreateTexture(nil, "ARTWORK", nil, 7)
     bar.shield:SetAllPoints(bar:GetStatusBarTexture() or bar)
     bar.shield:SetAlpha(0)
@@ -390,6 +444,20 @@ function Castbar:Configure(db, state)
     s.showCasts = (FOREVER and db.showCasts == "important") and "all" or db.showCasts
     InterruptReady:SetColors(state, "normal", db.readyColor, db.notReadyColor)
     InterruptReady:SetColors(state, "important", db.importantReadyColor, db.importantNotReadyColor)
+    if FOREVER then
+        s.longCast = db.longCast == true
+        s.longColor = db.longCastColor
+        s.bossCast = db.bossCast == true
+        s.bossColor = db.bossCastColor
+        s.castGlow = db.castGlow ~= false
+        s.longCurve = s.longCurve or C_CurveUtil.CreateCurve()
+        s.longCurve:SetType(Enum.LuaCurveType.Step)
+        s.longCurve:ClearPoints()
+        s.longCurve:AddPoint(0, 0)
+        s.longCurve:AddPoint(db.longCastTime - LENGTH_SLACK, s.longColor[4] or 1)
+        InterruptReady:SetColors(state, "long", s.longColor, db.notReadyColor)
+        InterruptReady:SetColors(state, "boss", s.bossColor, db.notReadyColor)
+    end
 end
 
 function Castbar:Style(plate, db)
@@ -432,6 +500,10 @@ function Castbar:Style(plate, db)
     SizeKickLine(bar)
     bar.kickLine:SetColorTexture(db.kickMarkerColor[1], db.kickMarkerColor[2], db.kickMarkerColor[3], db.kickMarkerColor[4])
     bar.markerChannel = nil
+    if bar.standout then
+        bar.standout:ClearAllPoints()
+        bar.standout:SetAllPoints(bar:GetStatusBarTexture())
+    end
     bar.shield:ClearAllPoints()
     bar.shield:SetAllPoints(bar:GetStatusBarTexture())
     bar.shield:SetColorTexture(db.uninterruptible[1], db.uninterruptible[2], db.uninterruptible[3], 1)
@@ -576,7 +648,15 @@ function Castbar:Style(plate, db)
         end
         bar.target:SetTextColor(TargetTextColor(s, plate.unit))
     end
+    MeasureCast(bar)
     ApplyFill(bar)
+end
+
+function Castbar:RefreshBoss(plate)
+    local bar = plate.castbar
+    if FOREVER and bar and castingBars[bar] then
+        ApplyStandout(bar)
+    end
 end
 
 function Castbar:Reposition(plate)
@@ -616,6 +696,7 @@ function Castbar:Disable(plate)
     bar:SetScript("OnUpdate", nil)
     bar.timerBinding:SetEnabled(false)
     bar.duration = nil
+    bar.castLength = nil
     bar.kickClip:Hide()
     bar.mustStop:SetAlpha(0)
     TrackCasting(bar, false)
@@ -827,11 +908,13 @@ function Castbar:Refresh(plate, unit, ending)
     bar.drains = direction == REMAINING
     local important = not FOREVER and IsSpellImportant(spellID)
     bar.isImportant = important
+    bar.castLength = normalCast and not issecretvalue(duration) and duration or nil
+    MeasureCast(bar)
     ApplyFill(bar)
 
     if s.showGlow then
         bar.glow:SetAlphaFromBoolean(important, 1, 0)
-    else
+    elseif not FOREVER then
         bar.glow:SetAlpha(0)
     end
 
@@ -928,6 +1011,15 @@ function Castbar:Preview(plate, state)
         bar.kickClip:Hide()
     end
     bar.glow:SetAlpha((s.showGlow and cast.important) and 1 or 0)
+    if FOREVER then
+        local boss = s.bossCast and state.mobType == "boss" and not state.isFriendly
+        local kind = boss and "boss" or (s.longCast and cast.long and "long") or nil
+        local color = kind == "boss" and s.bossColor or s.longColor
+        PaintStandout(bar, kind, color[4] or 1, color[4] or 1)
+        if kind then
+            SetColor(bar.standout, cast.onCooldown and s.notReady or color)
+        end
+    end
 
     plate.casting = true
     ns.Scaling:Apply(plate)
