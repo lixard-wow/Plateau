@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.10
+
+### New
+- Forever: Color casts to kick. Heals, fears, mind controls, polymorphs and sleeps get their own color on the cast bar. Shadow Bolts can be added. Off by default.
+- Forever: long casts and boss casts can have their own color and a glow. Off by default.
+
 ## 0.1.9
 
 ### Fixed

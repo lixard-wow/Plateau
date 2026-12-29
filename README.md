@@ -2,7 +2,7 @@
 
 Enemy nameplates for World of Warcraft that stay fast in big pulls and work within Midnight's addon rules. Plateau draws its own nameplates and gives you a settings window with a live sample plate: click a part to edit it, drag it to move it.
 
-Version 0.1.3. Tested in the open world and in Mythic dungeons. Raids, PvP and WoW Forever are still being tested.
+Version 0.1.10. Tested in the open world and in Mythic dungeons. Raids, PvP and WoW Forever are still being tested.
 
 ## Requirements
 - Retail: Midnight, patch 12.1.0 or 12.1.5.
