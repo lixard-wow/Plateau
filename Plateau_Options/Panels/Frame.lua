@@ -1102,7 +1102,7 @@ railScroll:SetScrollChild(railContent)
 local railBar = CreateFrame("Frame", nil, rail)
 railBar:SetAllPoints()
 railBar:SetFrameLevel(rail:GetFrameLevel() + 10)
-local UpdateRailThumb = Scrollbar(railScroll, railBar, -9, RAIL_ROW * 2)
+Scrollbar(railScroll, railBar, -9, RAIL_ROW * 2)
 
 local function RailButton(page, y)
     local button = CreateFrame("Button", nil, railContent)

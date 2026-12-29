@@ -105,12 +105,12 @@ do
             retailShows = retailShows or not spec.visibleIf or spec.visibleIf() == true
         end
     end
-    check(#forever == 6 and not retailShows, "Long and boss casts is the last part of Cast bar and is hidden on retail")
+    check(#forever == 9 and not retailShows, "Long and boss casts and Kick this is the last part of Cast bar and is hidden on retail")
     Plateau.flavor = "forever"
     local shown = 0
     for _, spec in ipairs(forever) do shown = shown + (spec.visibleIf() and 1 or 0) end
     Plateau.flavor = "mainline"
-    check(shown == 6, "Forever shows every long and boss cast option")
+    check(shown == 9, "Forever shows every long, boss and kick option")
     local realGet, values = nsOpt.Get, { ["look.castbar.castGlow"] = true }
     nsOpt.Get = function(path) return values[path] end
     local before = glow.enabledIf()

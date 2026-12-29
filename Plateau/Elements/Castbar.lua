@@ -27,6 +27,13 @@ local FOREVER = ns.flavor == "forever"
 local TIMER_WIDTH = 30
 local READY_TICK = 0.1
 local LENGTH_SLACK = 0.05
+local STEP_LEVELS = 64
+local KICK_ICONS = {
+    { 136183, 136184 }, { 136147, 136147 }, { 136071, 136072 }, { 136090, 136090 }, { 136206, 136206 }, { 136209, 136209 },
+    { 135920, 135920 }, { 135883, 135883 }, { 135907, 135907 }, { 135915, 135915 }, { 135943, 135943 }, { 135953, 135953 },
+    { 136041, 136043 }, { 136052, 136052 }, { 136085, 136085 },
+}
+local SHADOW_BOLT_ICONS = { { 136197, 136197 } }
 
 local settings = {}
 
@@ -112,21 +119,154 @@ local function MeasureCast(bar)
     bar.longAlpha = bar.measured and bar.castLength:EvaluateTotalDuration(s.longCurve) or nil
 end
 
+local function BuildSteps(color, shadowBolts)
+    local isKick, steps = {}, {}
+    local function Add(ranges)
+        for _, range in ipairs(ranges) do
+            for icon = range[1], range[2] do
+                isKick[icon] = true
+            end
+        end
+    end
+    if color then
+        Add(KICK_ICONS)
+        if shadowBolts then
+            Add(SHADOW_BOLT_ICONS)
+        end
+    end
+    for icon in pairs(isKick) do
+        if not isKick[icon - 1] then
+            steps[#steps + 1] = { icon = icon, color = color }
+        end
+        if not isKick[icon + 1] then
+            steps[#steps + 1] = { icon = icon + 1 }
+        end
+    end
+    table.sort(steps, function(a, b) return a.icon < b.icon end)
+    return steps
+end
+
+local function Layer(stack, icon)
+    local index = stack.used + 1
+    stack.used = index
+    local layer = stack.layers[index]
+    if not layer then
+        layer = CreateFrame("StatusBar", nil, stack.clip)
+        layer:SetAllPoints(stack.bar)
+        stack.layers[index] = layer
+    end
+    layer:SetFrameLevel(stack.clip:GetFrameLevel() + index)
+    layer:SetStatusBarTexture(FLAT)
+    layer:SetMinMaxValues(icon - 1, icon)
+    layer:SetValue(0)
+    layer:SetAlpha(1)
+    layer:Show()
+    return layer
+end
+
+local function LiftLayers(bar)
+    local base = bar:GetFrameLevel() + STEP_LEVELS
+    bar:SetFlattensRenderLayers(true)
+    bar.borderLayer:SetFrameLevel(base + 2)
+    bar.shieldLayer:SetFrameLevel(base + 1)
+    bar.mustStop:SetFrameLevel(base + 2)
+    bar.kickClip:SetFrameLevel(base + 2)
+    bar.interrupted:SetFrameLevel(base + 3)
+    bar.textLayer:SetFrameLevel(base + 4)
+end
+
+local function StackSteps(bar, s)
+    local stack = bar.stack
+    if not stack then
+        local clip = CreateFrame("Frame", nil, bar)
+        clip:SetClipsChildren(true)
+        stack = { bar = bar, clip = clip, layers = {}, plain = {}, standout = {} }
+        bar.stack = stack
+    end
+    LiftLayers(bar)
+    stack.clip:SetFrameLevel(bar:GetFrameLevel() + 2)
+    stack.clip:ClearAllPoints()
+    stack.clip:SetAllPoints(bar:GetStatusBarTexture())
+    stack.steps, stack.used = s.steps, 0
+    wipe(stack.plain)
+    wipe(stack.standout)
+    local tiled = bar.patternClip and bar.patternClip:IsShown()
+    for _, step in ipairs(s.steps) do
+        local layer = Layer(stack, step.icon)
+        if step.color then
+            layer:SetStatusBarColor(step.color[1], step.color[2], step.color[3], step.color[4] or 1)
+        else
+            if not tiled then
+                ns.SetBarTexture(layer, s.texture)
+            end
+            stack.plain[#stack.plain + 1] = layer
+            stack.standout[#stack.standout + 1] = Layer(stack, step.icon)
+        end
+    end
+    for index = stack.used + 1, #stack.layers do
+        stack.layers[index]:Hide()
+    end
+end
+
+local function PaintKick(bar, icon)
+    if not FOREVER then return end
+    local s = settings[bar.plate.state]
+    local stack = bar.stack
+    if #s.steps == 0 or bar.plate.isFriendly then
+        if stack then
+            stack.active = false
+            stack.clip:Hide()
+        end
+        return
+    end
+    if not stack or stack.steps ~= s.steps then
+        StackSteps(bar, s)
+        stack = bar.stack
+    end
+    if not issecretvalue(icon) and type(icon) ~= "number" then
+        icon = 0
+    end
+    for index = 1, stack.used do
+        stack.layers[index]:SetValue(icon)
+    end
+    stack.active = true
+    stack.clip:Show()
+end
+
+local function PaintPlainSteps(bar, r, g, b)
+    if not bar.stack or not bar.stack.active then return end
+    for _, layer in ipairs(bar.stack.plain) do
+        layer:SetStatusBarColor(r, g, b, 1)
+    end
+end
+
+local function PaintStandoutSteps(bar, alpha, r, g, b)
+    if not bar.stack or not bar.stack.active then return end
+    for _, layer in ipairs(bar.stack.standout) do
+        if r then
+            layer:SetStatusBarColor(r, g, b, 1)
+        end
+        layer:SetAlpha(alpha)
+    end
+end
+
 local function PaintStandout(bar, kind, alpha, glowAlpha)
     local s = settings[bar.plate.state]
     if not kind then
         bar.standout:SetAlpha(0)
+        PaintStandoutSteps(bar, 0)
         bar.glow:SetAlpha(0)
         return
     end
     local plain = kind == "boss" and s.bossColor or s.longColor
     local color = Readiness() and InterruptReady:GetColor(bar.plate.state, kind)
+    local r, g, b = plain[1], plain[2], plain[3]
     if color then
-        bar.standout:SetVertexColor(color.r, color.g, color.b)
-    else
-        bar.standout:SetVertexColor(plain[1], plain[2], plain[3])
+        r, g, b = color.r, color.g, color.b
     end
+    bar.standout:SetVertexColor(r, g, b)
     bar.standout:SetAlpha(alpha)
+    PaintStandoutSteps(bar, alpha, r, g, b)
     if s.castGlow then
         bar.glow:SetColor(plain[1], plain[2], plain[3], 1)
         bar.glow:SetAlpha(glowAlpha)
@@ -166,6 +306,7 @@ local function ApplyFill(bar)
     local flag = bar.isImportant
     if not issecretvalue(flag) and not flag then
         texture:SetVertexColor(nr, ng, nb, na)
+        PaintPlainSteps(bar, nr, ng, nb)
     else
         local ir, ig, ib, ia
         local important = readiness and InterruptReady:GetColor(state, "important")
@@ -299,7 +440,8 @@ function Castbar:Create(plate)
     bar.glow = ns.CreateBorder(bar, bar, "BACKGROUND", -8)
     local borderLayer = CreateFrame("Frame", nil, bar)
     borderLayer:SetAllPoints()
-    borderLayer:SetFrameLevel(bar:GetFrameLevel() + 1)
+    borderLayer:SetFrameLevel(bar:GetFrameLevel() + (FOREVER and 2 or 1))
+    bar.borderLayer = borderLayer
     bar.border = ns.CreateBorder(borderLayer, bar, "BACKGROUND", -7)
     bar.background = bar:CreateTexture(nil, "BACKGROUND")
     bar.background:SetAllPoints()
@@ -358,7 +500,14 @@ function Castbar:Create(plate)
         bar.standout:SetAlpha(0)
     end
 
-    bar.shield = bar:CreateTexture(nil, "ARTWORK", nil, 7)
+    local shieldParent = bar
+    if FOREVER then
+        shieldParent = CreateFrame("Frame", nil, bar)
+        shieldParent:SetAllPoints()
+        shieldParent:SetFrameLevel(bar:GetFrameLevel() + 1)
+        bar.shieldLayer = shieldParent
+    end
+    bar.shield = shieldParent:CreateTexture(nil, "ARTWORK", nil, 7)
     bar.shield:SetAllPoints(bar:GetStatusBarTexture() or bar)
     bar.shield:SetAlpha(0)
 
@@ -450,6 +599,8 @@ function Castbar:Configure(db, state)
         s.bossCast = db.bossCast == true
         s.bossColor = db.bossCastColor
         s.castGlow = db.castGlow ~= false
+        s.texture = db.texture
+        s.steps = BuildSteps(db.kickCast == true and db.kickCastColor or nil, db.kickShadowBolts == true)
         s.longCurve = s.longCurve or C_CurveUtil.CreateCurve()
         s.longCurve:SetType(Enum.LuaCurveType.Step)
         s.longCurve:ClearPoints()
@@ -503,6 +654,9 @@ function Castbar:Style(plate, db)
     if bar.standout then
         bar.standout:ClearAllPoints()
         bar.standout:SetAllPoints(bar:GetStatusBarTexture())
+        if bar.stack then
+            StackSteps(bar, settings[plate.state])
+        end
     end
     bar.shield:ClearAllPoints()
     bar.shield:SetAllPoints(bar:GetStatusBarTexture())
@@ -647,6 +801,7 @@ function Castbar:Style(plate, db)
             bar.glow:SetAlphaFromBoolean(bar.isImportant, 1, 0)
         end
         bar.target:SetTextColor(TargetTextColor(s, plate.unit))
+        PaintKick(bar, bar.castIcon)
     end
     MeasureCast(bar)
     ApplyFill(bar)
@@ -697,6 +852,7 @@ function Castbar:Disable(plate)
     bar.timerBinding:SetEnabled(false)
     bar.duration = nil
     bar.castLength = nil
+    bar.castIcon = nil
     bar.kickClip:Hide()
     bar.mustStop:SetAlpha(0)
     TrackCasting(bar, false)
@@ -908,6 +1064,8 @@ function Castbar:Refresh(plate, unit, ending)
     bar.drains = direction == REMAINING
     local important = not FOREVER and IsSpellImportant(spellID)
     bar.isImportant = important
+    bar.castIcon = texture
+    PaintKick(bar, texture)
     bar.castLength = normalCast and not issecretvalue(duration) and duration or nil
     MeasureCast(bar)
     ApplyFill(bar)
@@ -985,6 +1143,7 @@ function Castbar:Preview(plate, state)
     end
     bar.interrupted:SetShown(interrupted)
 
+    PaintKick(bar, cast.kickIcon)
     local texture = bar:GetStatusBarTexture()
     local fill
     if cast.important then
@@ -993,6 +1152,7 @@ function Castbar:Preview(plate, state)
         fill = cast.onCooldown and s.notReady or s.ready
     end
     SetColor(texture, fill)
+    PaintPlainSteps(bar, fill[1], fill[2], fill[3])
     bar.shield:SetColorTexture(s.uninterruptible[1], s.uninterruptible[2], s.uninterruptible[3], 1)
     bar.shield:SetAlpha(cast.notInterruptible and (s.uninterruptible[4] or 1) or 0)
     bar.mustStop:SetAlpha(cast.important and 1 or 0)
@@ -1017,14 +1177,16 @@ function Castbar:Preview(plate, state)
         local color = kind == "boss" and s.bossColor or s.longColor
         PaintStandout(bar, kind, color[4] or 1, color[4] or 1)
         if kind then
-            SetColor(bar.standout, cast.onCooldown and s.notReady or color)
+            local shown = cast.onCooldown and s.notReady or color
+            SetColor(bar.standout, shown)
+            PaintStandoutSteps(bar, color[4] or 1, shown[1], shown[2], shown[3])
         end
     end
 
     plate.casting = true
     ns.Scaling:Apply(plate)
     bar.spark:SetShown(s.showSpark)
-    bar.icon.art:SetTexture(cast.icon)
+    bar.icon.art:SetTexture(cast.kickIcon or cast.icon)
     bar.text:SetText(s.showSpellName and cast.name or "")
     bar.timer:SetText(cast.timer)
     bar.timer:SetShown(s.showTimer and not interrupted)

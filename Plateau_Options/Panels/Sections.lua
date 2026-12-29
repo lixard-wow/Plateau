@@ -1109,6 +1109,7 @@ if Plateau.flavor == "forever" then
     end
     kept[#kept + 1] = { value = "long", label = "Long cast" }
     kept[#kept + 1] = { value = "boss", label = "Boss cast" }
+    kept[#kept + 1] = { value = "kick", label = "Kick this cast" }
     PREVIEW_CASTS = kept
 end
 
@@ -2311,7 +2312,18 @@ ns.sections = {
                     return "Turn on Glow around long and boss casts to use this."
                 end
                 return "Turn on Color long casts or Color boss casts to use this."
-            end)
+            end),
+        { type = "Header", label = "Kick this" },
+        { type = "ToggleColor", path = "look.castbar.kickCast", colorPath = "look.castbar.kickCastColor", label = "Color casts to kick",
+          set = function(value)
+              ns.Set("look.castbar.kickCast", value)
+              if value and ns.SetPreviewPick then
+                  ns.SetPreviewPick("cast", "kick")
+              end
+          end,
+          tooltip = "Heals, fears, mind controls, polymorphs and sleeps get this color. They are recognized by icon, so a few are missed. The uninterruptible color still shows." },
+        Gate({ type = "Toggle", path = "look.castbar.kickShadowBolts", label = "Include Shadow Bolts",
+          tooltip = "Also colors spells with the Shadow Bolt icon, such as Banshee Wail." }, On("look.castbar.kickCast"), "Turn on Color casts to kick to use this.")
     )))),
 
     Section("shield", "Buff warnings", { "look.shield.alertImportant", "look.shield.alertColor", "look.shield.alertDefensive", "look.shield.defensiveColor", "look.shield.alertEnrage", "look.shield.enrageColor", "look.shield.alertMagic", "look.shield.magicColor", "look.shield.alertOnlyMine", "look.shield.alertSize", "look.shield.alertTexture", "look.shield.alertTextureAlpha", "look.shield.alertOrder" }, List(

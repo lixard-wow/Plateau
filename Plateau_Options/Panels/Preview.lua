@@ -693,11 +693,14 @@ redoButton:HookScript("OnEnter", function(self)
 end)
 redoButton:HookScript("OnLeave", function() GameTooltip:Hide() end)
 
+local KICK_ICON = 135920
+
 local function ApplySample()
     local cast = castData
     local kind = picks.cast
     cast.important = kind == "important" or kind == "importantStop"
     cast.long = kind == "long"
+    cast.kickIcon = kind == "kick" and KICK_ICON or nil
     cast.onCooldown = kind == "kickCooldown"
     cast.notInterruptible = kind == "cantInterrupt" or kind == "importantStop"
     cast.interrupted = kind == "interrupted"
